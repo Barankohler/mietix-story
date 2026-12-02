@@ -64,6 +64,8 @@ input:focus{outline:2px solid var(--dark);outline-offset:-2px;}
   border:1px solid var(--line);box-shadow:none;border-radius:12px;font-weight:800;
   font-family:inherit;color:var(--dark);background:#fff;}
 .betragzeile span{font-size:13px;color:var(--grey);font-weight:700;}
+/* Ziffern im Bild immer normal breit: die neue Ansicht setzt feste Ziffernbreite, das wirkt sonst bis ins Story-Bild (02.12.2026) */
+#vorschau{font-variant-numeric:normal!important;font-feature-settings:normal!important}
 #vorschau{width:100%;border-radius:16px;display:block;
   box-shadow:0 6px 24px rgba(0,0,0,.18);background:#2E2E30;}
 .knopf{display:block;width:100%;margin-top:11px;border:none;border-radius:15px;padding:18px;
@@ -105,6 +107,10 @@ html.nxNeu.stNeu #stEin>.block{margin:0;padding:11px 12px 12px;border-top:1px so
 html.nxNeu.stNeu #stEin>.block:first-child{border-top:0}
 html.nxNeu.stNeu #stEin .feldname{margin:0 0 6px!important;padding:0!important;font-size:13px!important;font-weight:400!important;line-height:1.35!important;color:var(--rg-t2)!important;letter-spacing:0!important;text-transform:none!important}
 html.nxNeu.stNeu #stEin .karte{background:none;outline:0!important;padding:0;border-radius:0}
+html.nxNeu.stNeu #stEin .feldname.stfAb{margin-top:14px!important}
+html.nxNeu.stNeu #stEin #stfStaffelT{margin:6px 0 0;font-size:13px;font-weight:400;line-height:1.45;color:var(--rg-t2)}
+html.nxNeu.stNeu #stEin #stfAuto,html.nxNeu.stNeu #stEin #stfUhr{min-height:48px;padding:0 12px;font-size:16px;font-weight:400}
+html.nxNeu.stNeu #stEin .schip{font-size:13px;font-weight:500}
 html.nxNeu.stNeu #stEin .modus{background:var(--rg-spur);border-radius:10px;padding:2px;gap:2px}
 html.nxNeu.stNeu #stEin .mchip{min-height:44px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:6px;border-radius:8px;background:transparent;color:var(--rg-t2);font-size:13px;font-weight:500;line-height:1.35}
 html.nxNeu.stNeu #stEin .mchip.an{background:var(--rg-karte);color:var(--rg-text)}
@@ -255,7 +261,7 @@ html.nxMenueAuf #nxLeiste{z-index:92}
   </div>
 
   <div class="block" id="staffelblock" style="display:none;">
-    <p class="feldname">Preise je Auto</p>
+    <p class="feldname">Auto</p>
     <div class="karte">
       <select id="stfAuto" aria-label="Fahrzeug"></select>
       <p class="feldname stfAb">Beginn um</p>
@@ -378,32 +384,35 @@ function rundesRechteck(c,x,y,b,h,r){
   c.beginPath();c.moveTo(x+r,y);c.arcTo(x+b,y,x+b,y+h,r);c.arcTo(x+b,y+h,x,y+h,r);
   c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+b,y,r);c.closePath();
 }
-function schrift(c,gr,st,kursiv){c.font=(kursiv?"italic ":"")+(st||800)+" "+gr+"px -apple-system,'SF Pro Display',Helvetica,Arial,sans-serif";}
+function schrift(c,gr,st,kursiv){c.font=(kursiv?"italic ":"")+(st||800)+" "+gr+"px -apple-system,system-ui,'SF Pro Display',Helvetica,Arial,sans-serif";}   // system-ui: am Mac dieselbe Schrift wie am iPhone (02.12.2026)
 function abstand(c,px){c.letterSpacing=px+"px";}
-// so groß wie möglich, nie breiter als max (nichts läuft über den Rand)
-function passend(c,t,gr,min,st,kursiv,max){let g=gr;schrift(c,g,st,kursiv);while(c.measureText(t).width>max&&g>min){g--;schrift(c,g,st,kursiv)}return g}
+// so groß wie möglich, nie breiter als max. Keine Mindestgröße, die einen langen Namen über den Rand laufen lässt (02.12.2026, S-Klasse); Buchstabenabstand ls zählt mit
+function passend(c,t,gr,st,kursiv,max,ls){let g=gr;abstand(c,ls||0);schrift(c,g,st,kursiv);while(c.measureText(t).width>max&&g>10){g--;schrift(c,g,st,kursiv)}return g}
+// Name in einer Zeile; würde er dafür kleiner als ab, an der besten Stelle in zwei Zeilen teilen
+function umbruch(c,t,gr,ab,gr2,st,kursiv,max,ls){const g=passend(c,t,gr,st,kursiv,max,ls),w=t.split(" ");if(g>=ab||w.length<2)return {g:g,z:[t]};
+  let b={g:g,z:[t]};for(let i=1;i<w.length;i++){const z=[w.slice(0,i).join(" "),w.slice(i).join(" ")],k=Math.min(...z.map(x=>passend(c,x,gr2,st,kursiv,max,ls)));if(k>b.g||(k===b.g&&b.z.length===2))b={g:k,z:z}}return b}
 function linie(c,x1,x2,y,f,d){c.strokeStyle=f;c.lineWidth=d;c.beginPath();c.moveTo(x1,y);c.lineTo(x2,y);c.stroke()}
 function grund(c,B,H){
   const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,"#FBFBFC");g.addColorStop(.3,"#F1F1F3");g.addColorStop(1,"#E4E4E8");c.fillStyle=g;c.fillRect(0,0,B,H);
   const v=c.createRadialGradient(B/2,300,40,B/2,300,900);v.addColorStop(0,"rgba(255,255,255,.9)");v.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=v;c.fillRect(0,0,B,1200);
 }
-// rote Lichtlinie wie im Fotostudio, nur gezeichnet (keine KI), mit Schatten statt Filter (geht auch auf dem iPhone)
-function lichtlinie(c,B,y){
-  c.save();c.shadowColor="rgba(226,38,45,.75)";c.shadowBlur=46;c.fillStyle="rgba(226,38,45,.5)";c.fillRect(-60,y-10,B+120,20);c.restore();
-  c.save();c.shadowColor="rgba(240,70,75,.9)";c.shadowBlur=12;c.fillStyle="#F0464B";c.fillRect(-20,y-4,B+40,8);c.restore();
-  c.fillStyle="#FF8A8E";c.fillRect(0,y-2,B,4);
+// rote Lichtlinie wie im Fotostudio, nur gezeichnet (keine KI), nur Verläufe (geht auch auf dem iPhone)
+function lichtlinie(c,B,y){   // weicher Verlauf, am iPhone waren vorher harte Streifen zu sehen (02.12.2026)
+  const v=(h,f)=>{const g=c.createLinearGradient(0,y-h,0,y+h);f.forEach(x=>g.addColorStop(x[0],x[1]));c.fillStyle=g;c.fillRect(0,y-h,B,2*h)};
+  v(44,[[0,"rgba(226,38,45,0)"],[.3,"rgba(226,38,45,.10)"],[.5,"rgba(226,38,45,.55)"],[.7,"rgba(226,38,45,.10)"],[1,"rgba(226,38,45,0)"]]);
+  v(6,[[0,"rgba(240,70,75,0)"],[.5,"#F0464B"],[1,"rgba(240,70,75,0)"]]);
 }
 function karte(c,x,y,b,h){c.save();c.shadowColor="rgba(20,20,30,.16)";c.shadowBlur=44;c.shadowOffsetY=10;c.fillStyle="#FFFFFF";rundesRechteck(c,x,y,b,h,40);c.fill();c.restore();}
 function kopf(c,B,zeile){
   if(LOGO.complete&&LOGO.naturalWidth)c.drawImage(LOGO,(B-420)/2,160,420,420*LOGO.naturalHeight/LOGO.naturalWidth);
-  schrift(c,34,700);abstand(c,6);c.textAlign="center";c.fillStyle="#55555B";c.fillText(zeile,B/2+3,350);abstand(c,0);
+  passend(c,zeile,34,700,false,B-140,6);c.textAlign="center";c.fillStyle="#55555B";c.fillText(zeile,B/2+3,350);abstand(c,0);
 }
-function vergebenMarke(c,rechts,mitte,gr){
-  schrift(c,gr,800);abstand(c,Math.round(gr*0.16));const b=c.measureText("VERGEBEN").width+gr*1.45,h=gr*1.85;
+function vergebenMarke(c,rechts,mitte,gr,hoch){
+  schrift(c,gr,800);abstand(c,Math.round(gr*0.16));const b=c.measureText("VERGEBEN").width+gr*1.45,h=Math.min(gr*1.85,hoch||999);
   c.strokeStyle=ROT;c.lineWidth=2.5;rundesRechteck(c,rechts-b,mitte-h/2,b,h,h/2);c.stroke();
   c.fillStyle=ROT;c.textAlign="center";c.fillText("VERGEBEN",rechts-b/2+gr*0.08,mitte+gr*0.37);abstand(c,0);return b;
 }
-function schluss(c,B,y){const t="WER ZUERST SCHREIBT, FÄHRT ZUERST.";passend(c,t,46,28,900,true,B-160);abstand(c,1);c.textAlign="center";c.fillStyle=ROT;c.fillText(t,B/2,y);abstand(c,0);}
+function schluss(c,B,y){const t="WER ZUERST SCHREIBT, FÄHRT ZUERST.";passend(c,t,46,900,true,B-176,1);c.textAlign="center";c.fillStyle=ROT;c.fillText(t,B/2,y);abstand(c,0);}
 
 function zeichne(){
   if(!$("von").value||!$("bis").value)return;   // ohne Zeitraum kein Bild, siehe auffrischen (05.11.2026)
@@ -448,49 +457,61 @@ function zeichne(){
   grund(c,B,H);
   kopf(c,B,(wtKurz(von)+" "+kurz(von)+"  bis  "+wtKurz(bis)+" "+lang(bis)).toUpperCase());
   const frei=autos.length, alle=autos.length+weg.length;
+  /* „NUR NOCH X FREI“ und „X VON Y“ nur, wenn im Bild genau die wirklich freien Autos stehen. Ist ein freies Auto von Hand oder per Vorlage draußen
+     (oder ein vergebenes drin), steht „JETZT FREI“ ohne Zahl, sonst wäre die Zahl falsch (02.12.2026). */
+  const wirklich=D.cars.filter(a=>!(belegtIm(a.n).length||nichtZurueck(a.n))).map(a=>a.n), ehrlich=wirklich.length===frei&&autos.every(a=>wirklich.includes(a.n));
   /* Schlagzeile: NUR NOCH X FREI, die Zahl rot */
-  {const t1="NUR NOCH ",t2=String(frei),t3=" FREI";passend(c,t1+t2+t3,124,80,900,true,B-80);abstand(c,-1);c.textAlign="left";
+  {const [t1,t2,t3]=!ehrlich?["JETZT ","FREI",""]:frei?["NUR NOCH ",String(frei)," FREI"]:["ALLES ","VERGEBEN",""];passend(c,t1+t2+t3,124,900,true,B-110,-1);c.textAlign="left";
    const w=c.measureText(t1+t2+t3).width;let x=(B-w)/2;
    c.fillStyle=TINTE;c.fillText(t1,x,470);x+=c.measureText(t1).width;c.fillStyle=ROT;c.fillText(t2,x,470);x+=c.measureText(t2).width;c.fillStyle=TINTE;c.fillText(t3,x,470);abstand(c,0);}
   /* Zusätze unter der Schlagzeile: Rabatt, Gratis-Kilometer, Mindestdauer */
   let y=470;
   const zus=[];
-  if(angebot&&gesamtProzent>0)zus.push((rab>0?"HEUTE ":"")+gesamtProzent+" % RABATT");
+  if(!frei){}
+  else if(angebot&&gesamtProzent>0)zus.push((rab>0?"HEUTE ":"")+gesamtProzent+" % RABATT");
   else if(!angebot&&mengeProzent>0)zus.push(mengeProzent+" % RABATT");
-  if(gratisKm>0)zus.push("+"+gratisKm.toLocaleString("de-DE")+" KM GRATIS");
-  if(zus.length){const t=zus.join("   ");passend(c,t,40,26,800,false,B-120);abstand(c,4);c.textAlign="center";c.fillStyle=ROT;c.fillText(t,B/2+2,y+62);abstand(c,0);y+=62;}
-  if(dauer>1){const t="PREISE GELTEN FÜR "+dauer+" TAGE AM STÜCK";passend(c,t,26,20,700,false,B-120);abstand(c,4);c.textAlign="center";c.fillStyle="#6E6E74";c.fillText(t,B/2+2,y+46);abstand(c,0);y+=46;}
+  if(frei&&gratisKm>0)zus.push("+"+gratisKm.toLocaleString("de-DE")+" KM GRATIS");
+  if(zus.length){const t=zus.join("   ");passend(c,t,40,800,false,B-120,4);c.textAlign="center";c.fillStyle=ROT;c.fillText(t,B/2+2,y+62);abstand(c,0);y+=62;}
+  if(frei&&dauer>1){const t="PREISE GELTEN FÜR "+dauer+" TAGE AM STÜCK";passend(c,t,26,700,false,B-120,4);c.textAlign="center";c.fillStyle="#6E6E74";c.fillText(t,B/2+2,y+46);abstand(c,0);y+=46;}
   lichtlinie(c,B,y+50);
   const oben=y+86, x0=72, breit=B-144, x1=x0+breit, unten=1752;
   karte(c,32,oben,B-64,unten-oben);
   y=oben+42;
-  if(!alle){schrift(c,40,600);c.fillStyle=GRAU;c.textAlign="center";c.fillText("Fahrzeuge antippen",B/2,y+160);return;}
+  if(!alle||(!frei&&!ehrlich)){schrift(c,40,600);c.fillStyle=GRAU;c.textAlign="center";c.fillText("Fahrzeuge antippen",B/2,y+160);return;}
   /* Balken: ein Strich pro Auto, rot = frei */
   const lu=8,sw=(breit-lu*(alle-1))/alle;
   for(let i=0;i<alle;i++){c.fillStyle=i<frei?ROT:"#D3D3D8";rundesRechteck(c,x0+i*(sw+lu),y,sw,16,8);c.fill();}
-  schrift(c,27,800);abstand(c,3);c.textAlign="left";c.fillStyle=ROT;c.fillText(frei+" VON "+alle+" FREI",x0,y+60);
+  schrift(c,27,800);abstand(c,3);c.textAlign="left";c.fillStyle=ROT;c.fillText(ehrlich?frei+" VON "+alle+" FREI":"FREI",x0,y+60);
   c.textAlign="right";c.fillStyle=GRAU;c.fillText(weg.length+" VERGEBEN",x1,y+60);abstand(c,0);
   y+=88;
   /* Zeilenhöhen passen sich an, damit alles in die Karte passt */
   const platz=unten-100-y, f=Math.min(1,platz/(frei*98+weg.length*62));
   const hF=Math.round(98*f), hW=Math.round(62*f), k=Math.max(0.55,f);
   const TAG="/Tag";
+  /* Alle freien Namen gleich groß; nur ein sehr langer Name (S-Klasse) steht in zwei Zeilen */
+  const maxF=autos.map(a=>{schrift(c,Math.max(22,Math.round(24*k)),600);let b=c.measureText(TAG).width+10;schrift(c,Math.round(58*k),800);b+=c.measureText(EUR0.format(a.neu)).width;
+    if(a.neu<a.liste-0.5){schrift(c,Math.max(24,Math.round(28*k)),500);b+=c.measureText(EUR0.format(a.liste)).width+18}return breit-b-28});
+  const basis=Math.round(48*k),gF=autos.map((a,i)=>passend(c,anz(a.n),basis,700,false,maxF[i])),gleich=gF.length>1?[...gF].sort((x,y)=>x-y)[1]:basis;
+  const gV=Math.max(21,Math.round(26*k)),gW=Math.min(...weg.map(n=>{schrift(c,gV,800);abstand(c,4);const vb=c.measureText("VERGEBEN").width+gV*1.45;abstand(c,0);return passend(c,anz(n),Math.round(38*k),500,false,breit-vb-30)}),Math.round(38*k));
   autos.forEach((a,i)=>{const m=y+hF/2,spart=a.neu<a.liste-0.5;
-    schrift(c,Math.round(24*k),600);const tw=c.measureText(TAG).width;schrift(c,Math.round(58*k),800);const pw=c.measureText(EUR0.format(a.neu)).width;
-    schrift(c,Math.round(28*k),500);const s2=spart?c.measureText(EUR0.format(a.liste)).width+18:0;
-    passend(c,anz(a.n),Math.round(48*k),24,700,false,breit-(tw+10+pw+s2)-28);c.textAlign="left";c.fillStyle=TINTE;c.fillText(anz(a.n),x0,m+Math.round(16*k));
-    schrift(c,Math.round(24*k),600);c.textAlign="right";c.fillStyle=GRAU;c.fillText(TAG,x1,m+Math.round(16*k));
+    schrift(c,Math.max(22,Math.round(24*k)),600);const tw=c.measureText(TAG).width;schrift(c,Math.round(58*k),800);const pw=c.measureText(EUR0.format(a.neu)).width;
+    schrift(c,Math.max(24,Math.round(28*k)),500);const s2=spart?c.measureText(EUR0.format(a.liste)).width+18:0;
+    c.textAlign="left";c.fillStyle=TINTE;
+    if(gF[i]>=gleich){schrift(c,gleich,700);c.fillText(anz(a.n),x0,m+Math.round(16*k))}
+    else{const w=anz(a.n).split(" ");let j=w.length;schrift(c,gleich,700);while(j>1&&c.measureText(w.slice(0,j).join(" ")).width>maxF[i])j--;
+      const g1=passend(c,w.slice(0,j).join(" "),gleich,700,false,maxF[i]);c.fillText(w.slice(0,j).join(" "),x0,m-Math.round(g1*0.06));
+      const r=w.slice(j).join(" ");if(r){const g2=passend(c,r,Math.max(22,Math.round(gleich*0.66)),600,false,maxF[i]);c.fillStyle=GRAU;c.fillText(r,x0,m-Math.round(g1*0.06)+g2+4)}}
+    schrift(c,Math.max(22,Math.round(24*k)),600);c.textAlign="right";c.fillStyle=GRAU;c.fillText(TAG,x1,m+Math.round(16*k));
     schrift(c,Math.round(58*k),800);c.fillStyle=ROT;c.fillText(EUR0.format(a.neu),x1-tw-10,m+Math.round(18*k));
-    if(spart){schrift(c,Math.round(28*k),500);c.fillStyle=GRAU;const sx=x1-tw-10-pw-18;c.fillText(EUR0.format(a.liste),sx,m+Math.round(14*k));
+    if(spart){schrift(c,Math.max(24,Math.round(28*k)),500);c.fillStyle=GRAU;const sx=x1-tw-10-pw-18;c.fillText(EUR0.format(a.liste),sx,m+Math.round(14*k));
       linie(c,sx-(s2-18)-2,sx+2,m+Math.round(4*k),GRAU,2);}
     y+=hF;if(i<frei-1)linie(c,x0,x1,y,LINIE,1.5);
   });
   if(frei&&weg.length)linie(c,x0,x1,y,"#CFCFD4",2);
   weg.forEach((n,i)=>{const m=y+hW/2;
-    schrift(c,Math.round(26*k),800);abstand(c,4);const vb=c.measureText("VERGEBEN").width+Math.round(26*k)*1.45;abstand(c,0);
-    passend(c,anz(n),Math.round(38*k),20,500,false,breit-vb-30);c.textAlign="left";c.fillStyle="#A9A9AF";c.fillText(anz(n),x0,m+Math.round(13*k));
+    schrift(c,gW,500);c.textAlign="left";c.fillStyle="#A9A9AF";c.fillText(anz(n),x0,m+Math.round(13*k));
     const nw=c.measureText(anz(n)).width;linie(c,x0-4,x0+nw+4,m+1,ROT,4);
-    vergebenMarke(c,x1,m,Math.round(26*k));
+    vergebenMarke(c,x1,m,gV,hW-8);
     y+=hW;if(i<weg.length-1)linie(c,x0,x1,y,LINIE,1.5);
   });
   linie(c,x0,x1,y+2,"#CFCFD4",2);
@@ -520,13 +541,15 @@ function zeichneStaffel(){
   const cv=$("vorschau"),c=cv.getContext("2d"),B=1080,H=1920;
   grund(c,B,H);
   kopf(c,B,("ab "+stfWann($("von").value)+" um "+stfUhr()+" Uhr").toUpperCase());
-  const name=anz(STF.auto||"");
-  passend(c,name.toUpperCase(),128,56,900,true,B-80);abstand(c,-1);c.textAlign="center";c.fillStyle=TINTE;c.fillText(name.toUpperCase(),B/2,478);abstand(c,0);
-  schrift(c,30,800);abstand(c,6);c.fillStyle=ROT;c.fillText("JE LÄNGER, DESTO GÜNSTIGER",B/2+3,530);abstand(c,0);
-  lichtlinie(c,B,560);
-  const oben=600,x0=72,breit=B-144,x1=x0+breit,unten=1752;karte(c,32,oben,B-64,unten-oben);
+  /* Autoname: eine Zeile, lange Namen zwei Zeilen. Alles darunter rückt mit. */
+  const u=umbruch(c,anz(STF.auto||"").toUpperCase().replace("8ER","8er").replace("63 S","63\u00a0S"),128,84,100,900,true,B-110,-1);
+  schrift(c,u.g,900,true);abstand(c,-1);c.textAlign="center";c.fillStyle=TINTE;
+  let ky=350+38+Math.round(u.g*0.72);u.z.forEach((t,i)=>{if(i)ky+=Math.round(u.g*1.02);c.fillText(t,B/2,ky)});
+  ky+=56;passend(c,"JE LÄNGER, DESTO GÜNSTIGER",30,800,false,B-140,6);c.fillStyle=ROT;c.fillText("JE LÄNGER, DESTO GÜNSTIGER",B/2+3,ky);abstand(c,0);
+  ky+=38;lichtlinie(c,B,ky);
+  const oben=ky+40,x0=72,breit=B-144,x1=x0+breit,unten=1752;karte(c,32,oben,B-64,unten-oben);
   if(!STF.auto||!stfPreisZahl()){schrift(c,40,600);c.fillStyle=GRAU;c.textAlign="center";c.fillText(STF.auto?"Anfangspreis eintragen":"Fahrzeug wählen",B/2,oben+220);return;}
-  let y=oben+34;const h=196;
+  let y=oben+34;const h=Math.min(196,Math.floor((unten-oben-34-104)/5));
   stfStufen().forEach((s,i,L)=>{const m=y+h/2,lab=s.n===1?"1 Tag":s.n+" Tage";
     if(s.best){c.fillStyle="#FDECEC";rundesRechteck(c,x0-20,y+6,breit+40,h-12,28);c.fill();c.strokeStyle=ROT;c.lineWidth=3;rundesRechteck(c,x0-20,y+6,breit+40,h-12,28);c.stroke();}
     if(s.weg){schrift(c,52,600);c.textAlign="left";c.fillStyle="#AEAEB4";c.fillText(lab,x0+8,m-6);const lw=c.measureText(lab).width;linie(c,x0+2,x0+lw+14,m-22,ROT,4);
@@ -537,7 +560,7 @@ function zeichneStaffel(){
       schrift(c,66,800);c.textAlign="right";c.fillStyle=ROT;c.fillText(EUR0.format(s.g),x1-8,m-2);
       schrift(c,28,600);c.fillStyle=GRAU;const jt=EUR0.format(Math.floor(s.g/s.n))+" pro Tag";c.fillText(jt,x1-8,m+42);
       if(s.pz>0){const jw=c.measureText(jt).width;schrift(c,26,800);const bt="-"+s.pz+" %",bw=c.measureText(bt).width+28;c.fillStyle=ROT;rundesRechteck(c,x1-8-jw-16-bw,m+14,bw,40,20);c.fill();c.fillStyle="#FFFFFF";c.textAlign="center";c.fillText(bt,x1-8-jw-16-bw/2,m+43);}
-      if(s.best){schrift(c,22,800);abstand(c,4);const t="BESTER PREIS",tw=c.measureText(t).width+30;c.fillStyle=ROT;rundesRechteck(c,x0+8,y-4,tw,36,18);c.fill();c.fillStyle="#FFFFFF";c.textAlign="center";c.fillText(t,x0+8+tw/2+2,y+22);abstand(c,0);}}
+      if(s.best){schrift(c,22,800);abstand(c,4);const t="BESTER PREIS",tw=c.measureText(t).width+30;c.fillStyle=ROT;rundesRechteck(c,x0+8,y-12,tw,36,18);c.fill();c.fillStyle="#FFFFFF";c.textAlign="center";c.fillText(t,x0+8+tw/2+2,y+14);abstand(c,0);}}
     y+=h;if(i<L.length-1&&!s.best&&!L[i+1].best)linie(c,x0,x1,y,LINIE,1.5);
   });
   schluss(c,B,Math.min(unten-40,y+70));
